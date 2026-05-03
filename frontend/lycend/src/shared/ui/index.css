@@ -1,0 +1,333 @@
+/* =========================
+   FONTS
+========================= */
+
+@font-face {
+  font-family: 'Oswald';
+  src: url('/fontes/Oswald,Roboto/Oswald/static/Oswald-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Oswald';
+  src: url('/fontes/Oswald,Roboto/Oswald/static/Oswald-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Roboto';
+  src: url('/fontes/Oswald,Roboto/Roboto/static/Roboto-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Roboto';
+  src: url('/fontes/Oswald,Roboto/Roboto/static/Roboto-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* =========================
+   TAILWIND
+========================= */
+
+@import "tailwindcss";
+
+/* =========================
+   THEME VARIABLES
+========================= */
+
+/* DARK DEFAULT */
+:root {
+  --font-sans: 'Roboto', 'Oswald', Arial, sans-serif;
+
+  --color-background: #000000;
+  --color-surface: #121212;
+  --color-surface-2: #1a1a1a;
+
+  --color-text-base: #ffffff;
+  --color-text-subdued: #a7a7a7;
+
+  --color-border: #282828;
+
+  --color-primary: #1DB954;
+  --color-primary-highlight: #1ed760;
+  --color-primary-press: #169c46;
+
+  color-scheme: dark;
+}
+
+/* LIGHT THEME */
+[data-theme='light'] {
+  --color-background: #ffffff;
+  --color-surface: #f5f5f5;
+  --color-surface-2: #eeeeee;
+
+  --color-text-base: #000000;
+  --color-text-subdued: #555555;
+
+  --color-border: #dddddd;
+
+  --color-primary: #1DB954;
+  --color-primary-highlight: #1ed760;
+  --color-primary-press: #169c46;
+
+  color-scheme: light;
+}
+
+/* =========================
+   BASE
+========================= */
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body, #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-background);
+    color: var(--color-text-base);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--color-text-base);
+    font-family: 'Oswald', 'Roboto', Arial, sans-serif;
+  }
+
+  p, span, label, a {
+    color: var(--color-text-base);
+  }
+
+  button {
+    color: inherit;
+  }
+
+  /* Ensure buttons show correct color in light theme */
+  [data-theme='light'] button {
+    color: var(--color-text-base);
+  }
+
+  /* Icons should inherit text color by default */
+  svg {
+    color: currentColor;
+  }
+
+  input, textarea {
+    color: var(--color-text-base);
+    background: transparent;
+  }
+
+  .text-subdued {
+    color: var(--color-text-subdued);
+  }
+
+  .surface {
+    background-color: var(--color-surface);
+  }
+
+  .surface-2 {
+    background-color: var(--color-surface-2);
+  }
+
+  .border-theme {
+    border-color: var(--color-border);
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar {
+    width: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: rgba(255,255,255,0.25);
+    border-radius: 8px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(255,255,255,0.4);
+  }
+}
+
+/* CHAT PANEL LAYOUT FIX */
+.chat-panel {
+  position: fixed;
+  top: 6rem; /* below top bar */
+  right: 1rem;
+  width: 320px;
+  height: 520px;
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+  z-index: 30; /* keep below sticky headers (z-40) and sidebar (z-50) */
+}
+
+@media (min-width: 769px) {
+  /* ensure chat sits inside the main area, not over the sidebar */
+  .sidebar-area { z-index: 50; position: relative; }
+  .chat-panel { right: 1rem; }
+}
+
+@media (max-width: 768px) {
+  .chat-panel {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    height: 50vh;
+    width: 100%;
+    border-radius: 1rem 1rem 0 0;
+  }
+}
+
+/* =========================
+   INPUT FIX (IMPORTANT)
+========================= */
+
+input::placeholder {
+  color: var(--color-text-subdued);
+  opacity: 1;
+}
+
+/* =========================
+   LAYOUT
+========================= */
+
+@layer utilities {
+
+  .app-layout {
+    display: grid;
+    grid-template-areas:
+      "sidebar main"
+      "player player";
+    grid-template-columns: 280px 1fr;
+    grid-template-rows: 1fr 90px;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  .sidebar-area {
+    grid-area: sidebar;
+    padding: 8px;
+  }
+
+  .main-area {
+    grid-area: main;
+    background-color: var(--color-surface);
+    border-radius: 8px;
+    margin: 8px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .player-area {
+    grid-area: player;
+    background: var(--color-background);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .app-layout.with-now-playing {
+    grid-template-areas:
+      "sidebar main now-playing"
+      "player player player";
+    grid-template-columns: 280px 1fr 340px;
+  }
+
+  .now-playing-area {
+    grid-area: now-playing;
+    background-color: var(--color-surface);
+    border-radius: 8px;
+    margin: 8px 8px 8px 0;
+    overflow-y: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  @media (max-width: 768px) {
+    .app-layout {
+      grid-template-areas:
+        "main"
+        "player";
+      grid-template-columns: 1fr;
+    }
+
+    .sidebar-area {
+      display: none;
+    }
+  }
+}
+
+/* =========================
+   SLIDER FIX (appearance warning)
+========================= */
+
+input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--color-surface-2);
+  border-radius: 999px;
+}
+
+input[type="range"]:hover::-webkit-slider-runnable-track {
+  background: var(--color-primary);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  background: var(--color-text-base);
+  border-radius: 50%;
+  margin-top: -4px;
+  opacity: 0;
+  transition: 0.2s;
+}
+
+input[type="range"]:hover::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  background: var(--color-surface-2);
+  border-radius: 999px;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  background: var(--color-text-base);
+  border-radius: 50%;
+  border: none;
+}

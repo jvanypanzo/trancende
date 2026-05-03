@@ -1,0 +1,11 @@
+packages:
+  "framer-motion": "For smooth transitions and micro-interactions similar to premium music apps"
+  "clsx": "Utility for conditionally joining classNames"
+  "tailwind-merge": "Utility for merging tailwind classes safely"
+
+images: []
+
+notes:
+  - "No backend API, all data is mocked internally per requirements."
+  - "App uses a custom Grid layout to match the exact Spotify UI structure."
+  - "State is managed via React Context to keep the player globally accessible and persistent."

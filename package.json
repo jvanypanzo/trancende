@@ -1,0 +1,9 @@
+{
+  "name": "ft-transcendence-root",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "prebuild": "node ensure-folders.js",
+    "build": "docker compose up -d --build"
+  }
+}

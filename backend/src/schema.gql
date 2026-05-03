@@ -1,0 +1,274 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+input AddPlaylistToFolderDto {
+  playlistId: String!
+  position: Float
+}
+
+type AuthResponse {
+  access_token: String!
+  auth_provider: String
+  email: String!
+  refresh_token: String
+  user_id: String!
+  username: String!
+}
+
+type ChatRoom {
+  createdAt: DateTime!
+  description: String
+  id: String!
+  name: String!
+  participantIds: [String!]!
+  updatedAt: DateTime!
+}
+
+input CreateChatRoomDto {
+  targetUserId: String!
+}
+
+input CreateFolderDto {
+  description: String
+  imageUrl: String
+  name: String!
+  parentFolderId: String
+}
+
+input CreateMessageDto {
+  attachments: [String!]
+  content: String!
+}
+
+input CreatePlaylistDto {
+  colorGradient: String
+  description: String
+  imageUrl: String
+  isPublic: Boolean
+  title: String!
+  tracks: [TrackInputDto!]
+}
+
+input CreateSongDto {
+  album: String
+  artist: String!
+  duration_ms: Float
+  fileUrl: String
+  genre: String
+  imageUrl: String
+  title: String!
+  year: Float
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+type ExternalPlaylist {
+  author: String!
+  createdAt: DateTime!
+  description: String
+  externalUrl: String!
+  id: String!
+  imageUrl: String
+  source: String!
+  title: String!
+  tracks: [ExternalTrack!]
+  tracksCount: Int!
+}
+
+type ExternalTrack {
+  albumName: String!
+  artist: String!
+  audioUrl: String
+  durationSeconds: Float
+  externalUrl: String!
+  id: String!
+  imageUrl: String
+  source: String!
+  title: String!
+}
+
+type Folder {
+  createdAt: DateTime!
+  description: String
+  id: String!
+  imageUrl: String
+  isPublic: Boolean!
+  name: String!
+  ownerId: String!
+  parentFolderId: String
+  playlistsCount: Int!
+  updatedAt: DateTime!
+}
+
+input LoginDto {
+  email: String!
+  password: String!
+}
+
+type Message {
+  attachments: [String!]
+  content: String!
+  createdAt: DateTime!
+  id: String!
+  roomId: String!
+  updatedAt: DateTime!
+  userId: String!
+}
+
+type Mutation {
+  addParticipantToRoom(roomId: String!, userId: String!): ChatRoom!
+  addPlaylistToFolder(folderId: String!, input: AddPlaylistToFolderDto!): Boolean!
+  addSongToPlaylist(playlistId: String!, songId: String!): Playlist
+  createChatRoom(createChatRoomDto: CreateChatRoomDto!): ChatRoom!
+  createFolder(input: CreateFolderDto!): Folder!
+  createPlaylist(createPlaylistDto: CreatePlaylistDto!): Playlist
+  createSong(createSongDto: CreateSongDto!): Song!
+  deleteChatRoom(id: String!): Boolean!
+  deleteFolder(id: String!): Boolean!
+  deleteMessage(id: String!): Boolean!
+  deletePlaylist(id: String!): Boolean!
+  deleteSong(id: String!): Boolean!
+  followUser(userId: String!): Boolean!
+  likeSong(album: String, artist: String, duration_ms: Float, externalId: String, externalSource: String, imageUrl: String, songId: String!, title: String): Boolean!
+  login(loginDto: LoginDto!): AuthResponse!
+  oauth42Callback(callbackDto: OAuth42CallbackDto!): AuthResponse!
+  removeParticipantFromRoom(roomId: String!, userId: String!): ChatRoom!
+  removePlaylistFromFolder(folderId: String!, playlistId: String!): Boolean!
+  removeSongFromPlaylist(playlistId: String!, songId: String!): Playlist
+  sendMessage(createMessageDto: CreateMessageDto!, roomId: String!): Message!
+  signup(signupDto: SignupDto!): AuthResponse!
+  unfollowUser(userId: String!): Boolean!
+  unlikeSong(songId: String!): Boolean!
+  updateChatRoom(id: String!, updateChatRoomDto: CreateChatRoomDto!): ChatRoom!
+  updateFolder(id: String!, input: UpdateFolderDto!): Folder!
+  updateMessage(id: String!, updateMessageDto: CreateMessageDto!): Message!
+  updatePlaylist(id: String!, updatePlaylistDto: CreatePlaylistDto!): Playlist
+  updateSong(id: String!, updateSongDto: CreateSongDto!): Song!
+  updateUser(id: String!, updateUserDto: UpdateUserDto!): User!
+}
+
+input OAuth42CallbackDto {
+  code: String!
+  state: String
+}
+
+type Playlist {
+  backgroundImageUrl: String
+  colorGradient: String
+  createdAt: DateTime!
+  description: String
+  id: String!
+  imageUrl: String
+  isCollaborative: Boolean!
+  isPublic: Boolean!
+  likesCount: Int!
+  ownerId: String!
+  songs: [Song!]
+  songsCount: Int!
+  title: String!
+  updatedAt: DateTime!
+}
+
+type Query {
+  """Admin-only: platform analytics data as JSON"""
+  analyticsData: String!
+  chatRoom(id: String!): ChatRoom
+  chatRooms: [ChatRoom!]!
+  folder(id: String!): Folder
+  foldersByParent(parentFolderId: String!): [Folder!]!
+  following: [User!]!
+
+  """Get artist details from Deezer"""
+  getDeezerArtistDetails(artistName: String!): String!
+  getDeezerPlaylistDetails(playlistId: String!): ExternalPlaylist
+
+  """Get trending artists from Deezer chart"""
+  getTrendingDeezerArtists(limit: Int): String!
+  getTrendingDeezerPlaylists(limit: Int): [ExternalPlaylist!]!
+  health: String!
+  isFollowing(userId: String!): Boolean!
+  likedSongIds: [String!]!
+  likedSongs: [Song!]!
+  me: User
+  message(id: String!): Message
+  messagesByRoom(limit: Float, offset: Float, roomId: String!): [Message!]!
+  myFolders: [Folder!]!
+  oauth42AuthorizationUrl: String!
+  playlist(id: String!): Playlist
+  playlists: [Playlist!]!
+  recentUploads(limit: Float! = 12): [Song!]!
+  searchDeezerPlaylists(limit: Int, query: String!): [ExternalPlaylist!]!
+  searchDeezerTracks(limit: Int, query: String!): [ExternalTrack!]!
+  searchSongs(query: String!): [Song!]!
+  song(id: String!): Song
+  songs: [Song!]!
+  user(id: String!): User
+  userByUsername(username: String!): User
+  users: [User!]!
+}
+
+input SignupDto {
+  display_name: String
+  email: String!
+  password: String!
+  username: String!
+}
+
+type Song {
+  album: String
+  artist: String!
+  audioUrl: String
+  createdAt: DateTime!
+  duration_ms: Int
+  externalId: String
+  externalSource: String
+  fileUrl: String
+  genre: String
+  id: String!
+  imageUrl: String
+  isPublic: Boolean!
+  plays: Int!
+  title: String!
+  updatedAt: DateTime!
+  uploaderId: String
+  year: Int
+}
+
+input TrackInputDto {
+  albumName: String
+  artist: String
+  audioUrl: String
+  durationSeconds: Float
+  externalId: String
+  externalUrl: String
+  id: String
+  imageUrl: String
+  source: String
+  title: String
+}
+
+input UpdateFolderDto {
+  description: String
+  imageUrl: String
+  name: String
+}
+
+input UpdateUserDto {
+  avatar: String
+  email: String
+  username: String
+}
+
+type User {
+  avatar: String
+  createdAt: DateTime!
+  email: String!
+  id: String!
+  role: String
+  updatedAt: DateTime!
+  username: String
+}

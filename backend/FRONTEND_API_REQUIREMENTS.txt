@@ -1,0 +1,308 @@
+Especificação de API Backend — Requisitos para suportar alterações do Frontend
+
+Contexto
+
+O frontend implementou funcionalidades prototipadas no cliente (frontend-only) para seguir/amizade/notificações. Atualmente essas features usam localStorage para simular comportamento multi-usuário. Para produção e para sincronização entre dispositivos, o backend precisa expor o conjunto de tipos, queries, mutations, subscriptions e migrações descritas abaixo.
+
+Objetivo
+
+Fornecer um contrato claro e completo para que o backend implemente persistência e real-time (subscriptions) para:
+- Friend requests (pedidos de amizade)
+- Friends (relações mútuas)
+- Following (seguir usuários, caso seja um conceito separado)
+- Notifications (notificações persistidas por usuário)
+- Queries para listar usuários, amigos e notificações
+- Subscriptions para notificações em tempo real
+
+Resumo dos tipos e campos (GraphQL)
+
+type User {
+	id: ID!
+	email: String!
+	username: String!
+	displayName: String
+	avatar: String
+	// campos adicionais úteis
+	lastSeen: String
+}
+
+enum FriendRequestStatus {
+	PENDING
+	ACCEPTED
+	REJECTED
+}
+
+type FriendRequest {
+	id: ID!
+	requester: User!        # quem enviou
+	receiver: User!         # quem recebeu
+	status: FriendRequestStatus!
+	createdAt: String!
+	updatedAt: String
+}
+
+type Friend {
+	id: ID!
+	userA: User!
+	userB: User!
+	createdAt: String!
+}
+
+enum NotificationType {
+	FRIEND_REQUEST
+	FRIEND_REQUEST_ACCEPTED
+	FOLLOW
+	NEW_RELEASE
+	PLAYLIST_UPDATE
+	CUSTOM
+}
+
+scalar JSON
+
+type Notification {
+	id: ID!
+	user: User!             # owner da notificação (destinatário)
+	type: NotificationType!
+	title: String!
+	body: String
+	imageUrl: String
+	meta: JSON              # JSON livre (ex: { from: userId, to: userId, playlistId: ... })
+	read: Boolean!
+	createdAt: String!
+}
+
+-------------------------
+Queries (exemplos)
+-------------------------
+
+# Usuários públicos (o frontend já consome `users` para mostrar perfis)
+query users(filter: UserFilter, limit: Int, offset: Int): [User!]!
+
+# Informações do usuário autenticado
+query me: User
+
+# Minhas notificações (paginação opcional)
+query myNotifications(limit: Int, offset: Int): [Notification!]!
+
+# Minhas requisições de amizade recebidas e enviadas
+query incomingFriendRequests: [FriendRequest!]!
+query outgoingFriendRequests: [FriendRequest!]!
+
+# Minha lista de amigos
+query myFriends(limit: Int, offset: Int): [User!]!
+
+# Verificar se userA segue userB (útil para o UI instantâneo)
+query isFollowing(userId: ID!): Boolean!
+
+-------------------------
+Mutations (exemplos)
+-------------------------
+
+# Amizade
+mutation sendFriendRequest(toId: ID!): FriendRequest!
+mutation cancelFriendRequest(requestId: ID!): Boolean!
+mutation acceptFriendRequest(requestId: ID!): FriendRequest!
+mutation rejectFriendRequest(requestId: ID!): FriendRequest!
+
+# Seguir (se mantiver como conceito separado)
+mutation followUser(userId: ID!): Boolean!
+mutation unfollowUser(userId: ID!): Boolean!
+
+# Notificações
+mutation markNotificationRead(id: ID!): Notification!
+mutation markAllNotificationsRead: Boolean!
+
+-------------------------
+Subscriptions (realtime)
+-------------------------
+
+# Envia novas notificações em tempo real para o usuário autenticado
+subscription notificationForUser(userId: ID!): Notification!
+
+# Notificação genérica para friend requests (o backend pode publicar Notification em vez de eventos dedicados)
+subscription friendRequestReceived(userId: ID!): FriendRequest!
+
+Observações: a subscription deve verificar autorização (apenas o userId dono deve receber eventos) — normalmente se usa o token do cliente.
+
+-------------------------
+Banco de Dados / Migrações (SQL exemplos)
+-------------------------
+
+1) Tabela notifications
+
+CREATE TABLE notifications (
+	id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	user_id uuid REFERENCES users(id) ON DELETE CASCADE,
+	type text NOT NULL,
+	title text NOT NULL,
+	body text,
+	image_url text,
+	meta jsonb,
+	read boolean NOT NULL DEFAULT false,
+	created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON notifications (user_id);
+CREATE INDEX ON notifications (created_at DESC);
+
+2) Tabela friend_requests
+
+CREATE TYPE friend_request_status AS ENUM ('PENDING','ACCEPTED','REJECTED');
+
+CREATE TABLE friend_requests (
+	id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	requester_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	receiver_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	status friend_request_status NOT NULL DEFAULT 'PENDING',
+	created_at timestamptz NOT NULL DEFAULT now(),
+	updated_at timestamptz
+);
+CREATE UNIQUE INDEX ON friend_requests (requester_id, receiver_id);
+
+3) Tabela friends (opcional: criar quando request aceito, ou derive de friend_requests)
+
+CREATE TABLE friends (
+	id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	user_a uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	user_b uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	created_at timestamptz NOT NULL DEFAULT now(),
+	UNIQUE (LEAST(user_a, user_b), GREATEST(user_a, user_b))
+);
+CREATE INDEX ON friends (user_a);
+CREATE INDEX ON friends (user_b);
+
+4) Tabela followers (se quiser manter follows separados)
+
+CREATE TABLE followers (
+	id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+	follower_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	followee_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	created_at timestamptz NOT NULL DEFAULT now(),
+	UNIQUE (follower_id, followee_id)
+);
+CREATE INDEX ON followers (followee_id);
+
+-------------------------
+Resolvers (comportamento esperado)
+-------------------------
+
+- sendFriendRequest(toId):
+	- Valida token + usuário autenticado (requester = me).
+	- Verifica que requester != receiver.
+	- Verifica se já existe um friend_request pendente entre os dois (em qualquer direção) -> retorna erro ou atualiza.
+	- Cria friend_request com status PENDING.
+	- Gera Notification para receiver (persistida) e publica via subscription notificationForUser(receiverId).
+	- Retorna o FriendRequest criado.
+
+- acceptFriendRequest(requestId):
+	- Valida que o usuário autenticado é o receiver desse request.
+	- Em uma transação:
+		- Atualiza friend_request.status = ACCEPTED, updated_at = now().
+		- Insere uma linha em friends (user_a/user_b) (garantir ordenação para unicidade).
+		- Remove (ou marca) quaisquer friend_requests duplicados recíprocos.
+		- Gera Notification para requester indicando aceitação e publica via subscription.
+	- Retorna FriendRequest atualizado.
+
+- rejectFriendRequest(requestId):
+	- Valida que o usuário autenticado é o receiver.
+	- Atualiza status para REJECTED e opcionalmente gera notificacao.
+
+- followUser/unfollowUser:
+	- Simples insert/delete na tabela followers com validações anti-duplicação.
+	- Opcional: gerar Notification ao followee.
+
+- myNotifications:
+	- Paginação por createdAt desc.
+	- Permitir marcar como lidas com markNotificationRead.
+
+-------------------------
+Contrato de payloads esperado pelo frontend
+-------------------------
+
+- users query: cada usuário deve expor pelo menos { id, email, username, avatar }
+	- o frontend já usa exatamente esses campos em pages como FollowFriends e Profile.
+
+- Notification shape esperado pelo frontend:
+	{
+		id: string,
+		type: string, // exemplo: 'friend_request'
+		title: string,
+		body?: string,
+		imageUrl?: string,
+		timestamp: string, // ISO
+		read: boolean,
+		meta?: { from: userId, to: userId, ... }
+	}
+
+- FriendRequest shape (enough for UI):
+	{
+		id: string,
+		requester: User,
+		receiver: User,
+		status: 'PENDING' | 'ACCEPTED' | 'REJECTED',
+		createdAt: string
+	}
+
+-------------------------
+Autorizações e segurança
+-------------------------
+- Todas as mutations e subscriptions devem verificar o JWT/tokens.
+- Somente o receiver de um FriendRequest pode aceitá-lo/rejeitá-lo.
+- Ao publicar via subscription, validar que o socket/connection pertence ao usuário destino.
+- Proteja endpoints contra flood (rate-limiting) em sendFriendRequest e followUser.
+
+-------------------------
+Exemplos (GraphQL)
+-------------------------
+
+# Mutation para enviar pedido
+mutation {
+	sendFriendRequest(toId: "<USER_ID>") {
+		id
+		status
+		requester { id username avatar }
+		receiver { id username avatar }
+	}
+}
+
+# Subscription de notificações (cliente deve autenticar a connection)
+subscription onNotification($userId: ID!) {
+	notificationForUser(userId: $userId) {
+		id
+		type
+		title
+		body
+		meta
+		read
+		createdAt
+	}
+}
+
+-------------------------
+Recomendações operacionais
+-------------------------
+- Implementar testes unitários e integração para os flows: enviar pedido, aceitar pedido (checando transação e criação de friends), notificar destinatário.
+- Considerar usar filas (ex: background workers) para enviar e-mails/ push notifications, mas a persistência deve ser síncrona (DB transaction) para evitar inconsistências.
+- Adicionar índices para consultas frequentes (notifications.user_id, friend_requests.receiver_id, friends.user_a/user_b).
+- Em produção, garantir políticas de retenção e purga de notificações antigas ou arquivamento.
+
+-------------------------
+Backwards-compatibility / Migração do Frontend atual
+-------------------------
+- O frontend atualmente envia/recebe notificações via localStorage (chaves: lycend_notifications_<userId>, lycend_friend_outgoing_<userId>, lycend_friend_incoming_<userId>, lycend_friends).
+- Depois do backend pronto, o frontend pode migrar para consumir o backend (os nomes de campos sugeridos acima alinham-se com o que já foi usado no frontend). Será necessário apenas trocar os pontos onde o frontend escreve/ler localStorage por chamadas GraphQL e subscrições.
+
+-------------------------
+Checklist mínima para o colega do backend
+-------------------------
+- [ ] Criar tabelas: notifications, friend_requests, friends e followers (SQL/Migration).
+- [ ] Expor queries: users, me, myNotifications, incomingFriendRequests, outgoingFriendRequests, myFriends, isFollowing.
+- [ ] Expor mutations: sendFriendRequest, cancelFriendRequest, acceptFriendRequest, rejectFriendRequest, followUser, unfollowUser, markNotificationRead, markAllNotificationsRead.
+- [ ] Expor subscription notificationForUser (verificar autorização por connection/token).
+- [ ] Implementar lógica transacional para aceitar pedidos (atualiza request + cria friends).
+- [ ] Garantir validações (não pedir para si mesmo, impedir duplicados, só receiver aceita).
+- [ ] Emitir eventos via subscription quando criar/atualizar notifications e quando aceitar pedidos.
+- [ ] Atualizar documentação API (schema.graphql) e adicionar exemplos de uso e testes.
+
+
+Se quiser eu posso gerar os arquivos de migration SQL diretamente (ex: usando knex / TypeORM / prisma migration) e exemplos de resolvers em NestJS (TypeScript) para acelerar a implementação — diga qual stack/migration tool o backend usa e eu gero os snippets prontos.
+

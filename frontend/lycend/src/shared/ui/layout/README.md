@@ -1,0 +1,1 @@
+Componentes de layout (Layout) para estruturação da interface.

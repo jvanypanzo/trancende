@@ -1,0 +1,85 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ft_transcendence_backend
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: development
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY}
+    volumes:
+      - ./backend:/app
+      - backend_node_modules:/app/node_modules
+    working_dir: /app
+    command: sh -c "npm install && npm run start:dev"
+    networks:
+      transcendence_network:
+        aliases:
+          - backend
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ft_transcendence_frontend
+    shm_size: '2gb'
+    ports:
+      - "5173:5173"
+    environment:
+      - NODE_ENV=development
+      - VITE_SKIP_ESBUILD_VERSION_CHECK=true
+      - WATCHPACK_POLLING=true
+      - CHOKIDAR_USEPOLLING=true
+      - TMPDIR=/tmp
+      - ESBUILD_BINARY_PATH=/usr/bin/esbuild
+      - VITE_API_URL=http://localhost:3000
+    volumes:
+      - ./frontend/lycend:/app/lycend
+      - frontend_node_modules:/app/lycend/node_modules
+    working_dir: /app/lycend
+    command: >
+      sh -c "rm -rf node_modules/.vite/* &&
+             npm install &&
+             npm run dev -- --host 0.0.0.0 --port 5173 --force"
+    networks:
+      transcendence_network:
+        aliases:
+          - frontend
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: ./nginx
+      dockerfile: Dockerfile
+    container_name: ft_transcendence_nginx
+    ports:
+      - "8080:80"
+      - "8443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d/:/etc/nginx/conf.d/:ro
+      - ./nginx/ssl/:/etc/nginx/ssl/:ro
+      - nginx_logs:/var/log/nginx
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - transcendence_network
+    restart: unless-stopped
+
+volumes:
+  nginx_logs:
+    driver: local
+  frontend_node_modules:
+    driver: local
+  backend_node_modules:
+    driver: local
+
+networks:
+  transcendence_network:
+    driver: bridge
